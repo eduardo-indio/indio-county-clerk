@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -11,12 +13,32 @@ from app.manticore import ManticoreService
 from app.postgres import PostgresService
 from app.routers import documents, health, search
 
+_HEALTH_ACCESS_RE = re.compile(r'"[A-Z]+ /health(?:\?[^ ]*)? HTTP/')
+
+
+class HealthCheckAccessFilter(logging.Filter):
+    """Suppress noisy `uvicorn.access` log entries for `/health` probes."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3:
+            path = str(args[2]).split("?", 1)[0]
+            return path != "/health"
+        return _HEALTH_ACCESS_RE.search(record.getMessage()) is None
+
+
+def install_health_access_log_filter() -> None:
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, HealthCheckAccessFilter) for f in access_logger.filters):
+        access_logger.addFilter(HealthCheckAccessFilter())
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        install_health_access_log_filter()
         manticore = ManticoreService(
             cfg.manticore_url, cfg.manticore_table, cfg.manticore_timeout_seconds
         )

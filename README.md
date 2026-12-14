@@ -16,3 +16,12 @@ sudo docker compose up -d --build
 ```
 - UI: `http://127.0.0.1:3001` (via SSH tunnel: `ssh -N -L 127.0.0.1:3001:127.0.0.1:3001 indiovm`)
 - API docs: `http://127.0.0.1:8000/docs`
+
+### Connecting to `manticore-search` (from `indio-scrapers`)
+`indio-scrapers/docker-compose.yml` publishes `manticore-search` only on `127.0.0.1:9308` (so `host.docker.internal:9308` cannot reach it on Linux). `docker-compose.yml` attaches `backend` directly to the external `indio-scrapers` Docker network (`MANTICORE_NETWORK`, default `indio-scrapers_default`) so `MANTICORE_URL=http://manticore-search:9308` resolves over Docker DNS.
+
+If your `indio-scrapers` stack runs under a different project/network name on the VM, check it with:
+```bash
+sudo docker network ls | grep default
+```
+and set `MANTICORE_NETWORK=<network-name>` in `.env`.

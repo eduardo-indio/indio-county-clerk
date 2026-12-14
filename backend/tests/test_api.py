@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import logging
 from datetime import date
 from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.main import create_app
+from app.main import HealthCheckAccessFilter, create_app, install_health_access_log_filter
 from app.manticore import build_manticore_search_payload
 from app.schemas import (
     BatchSearchItem,
@@ -127,3 +128,44 @@ def test_search_batch_detail_and_optional_api_key():
         stats = client.get("/api/v1/stats", headers=headers)
         assert stats.status_code == 200
         assert stats.json()["manticore_documents"] == 27748
+
+
+def test_health_access_log_filter():
+    log_filter = HealthCheckAccessFilter()
+
+    def _record(path: str, method: str = "GET", status: int = 200) -> logging.LogRecord:
+        return logging.LogRecord(
+            name="uvicorn.access",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=1,
+            msg='%s - "%s %s HTTP/%s" %d',
+            args=("127.0.0.1:12345", method, path, "1.1", status),
+            exc_info=None,
+        )
+
+    assert log_filter.filter(_record("/health")) is False
+    assert log_filter.filter(_record("/health?verbose=1")) is False
+    assert log_filter.filter(_record("/health", method="HEAD")) is False
+    assert log_filter.filter(_record("/healthz")) is True
+    assert log_filter.filter(_record("/api/v1/search", method="POST", status=502)) is True
+    assert log_filter.filter(_record("/api/v1/stats")) is True
+
+    # Fallback when message is already formatted without tuple args
+    formatted_health = logging.LogRecord(
+        name="uvicorn.access",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg='127.0.0.1:44634 - "GET /health HTTP/1.1" 200 OK',
+        args=(),
+        exc_info=None,
+    )
+    assert log_filter.filter(formatted_health) is False
+
+    # Installing twice does not duplicate the filter
+    access_logger = logging.getLogger("uvicorn.access")
+    install_health_access_log_filter()
+    install_health_access_log_filter()
+    matching = [f for f in access_logger.filters if isinstance(f, HealthCheckAccessFilter)]
+    assert len(matching) == 1
