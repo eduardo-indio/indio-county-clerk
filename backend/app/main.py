@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import Settings
+from app.manticore import ManticoreService
+from app.postgres import PostgresService
+from app.routers import documents, health, search
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    cfg = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        manticore = ManticoreService(
+            cfg.manticore_url, cfg.manticore_table, cfg.manticore_timeout_seconds
+        )
+        postgres = PostgresService(cfg.postgres_conninfo if cfg.postgres_configured else None)
+        await postgres.open()
+        app.state.settings = cfg
+        app.state.manticore = manticore
+        app.state.postgres = postgres
+        try:
+            yield
+        finally:
+            await manticore.close()
+            await postgres.close()
+
+    async def verify_api_key(x_api_key: str | None = Header(default=None)) -> None:
+        if cfg.api_key and x_api_key != cfg.api_key:
+            raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+
+    app = FastAPI(title=cfg.app_name, version="0.1.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(health.router)
+    app.include_router(search.router, dependencies=[Depends(verify_api_key)])
+    app.include_router(documents.router, dependencies=[Depends(verify_api_key)])
+    return app
+
+
+app = create_app()
