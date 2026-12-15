@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { fetchCounties, fetchDocumentDetail, fetchStats, searchDocuments } from "./api";
 import { BatchSearchView } from "./components/BatchSearchView";
+import type { DocTypeOption } from "./components/DocTypeCombobox";
 import { DocumentDrawer } from "./components/DocumentDrawer";
 import { FilterPanel, type FilterState } from "./components/FilterPanel";
 import { IndioLogo } from "./components/IndioLogo";
@@ -32,6 +33,14 @@ const EMPTY_FILTERS: FilterState = {
 
 const PAGE_SIZE = 25;
 
+interface SearchOverrides {
+  query?: string;
+  field?: SearchField;
+  mode?: SearchMode;
+  sort?: SortOption;
+  filters?: FilterState;
+}
+
 export default function App() {
   const [tab, setTab] = useState<"search" | "batch">("search");
   const [query, setQuery] = useState("");
@@ -52,24 +61,30 @@ export default function App() {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const runSearch = useCallback(
-    async (nextOffset: number, nextSort: SortOption = sort) => {
+    async (nextOffset: number, overrides?: SearchOverrides) => {
+      const activeQuery = overrides?.query ?? query;
+      const activeField = overrides?.field ?? field;
+      const activeMode = overrides?.mode ?? mode;
+      const activeSort = overrides?.sort ?? sort;
+      const activeFilters = overrides?.filters ?? filters;
+
       setLoading(true);
       setError(null);
       try {
         const res = await searchDocuments({
-          query,
-          field,
-          mode,
-          counties: filters.county ? [filters.county] : [],
-          source: filters.source || null,
-          doc_types: filters.docType.trim() ? [filters.docType.trim()] : [],
-          filed_date_from: filters.dateFrom || null,
-          filed_date_to: filters.dateTo || null,
-          book: filters.book || null,
-          volume: filters.volume || null,
-          page: filters.page || null,
-          number: filters.number || null,
-          sort: nextSort,
+          query: activeQuery,
+          field: activeField,
+          mode: activeMode,
+          counties: activeFilters.county ? [activeFilters.county] : [],
+          source: activeFilters.source || null,
+          doc_types: activeFilters.docType.trim() ? [activeFilters.docType.trim()] : [],
+          filed_date_from: activeFilters.dateFrom || null,
+          filed_date_to: activeFilters.dateTo || null,
+          book: activeFilters.book || null,
+          volume: activeFilters.volume || null,
+          page: activeFilters.page || null,
+          number: activeFilters.number || null,
+          sort: activeSort,
           limit: PAGE_SIZE,
           offset: nextOffset,
         });
@@ -98,6 +113,18 @@ export default function App() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     void runSearch(0);
+  };
+
+  const handleSearchParty = (partyName: string) => {
+    const cleaned = partyName.trim();
+    if (!cleaned) return;
+    setTab("search");
+    setQuery(cleaned);
+    setField("parties");
+    setDetail(null);
+    setDetailLoading(false);
+    void runSearch(0, { query: cleaned, field: "parties" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleSelectHit = async (hit: SearchHit) => {
@@ -134,9 +161,12 @@ export default function App() {
     }
   };
 
-  const docTypes = (stats?.doc_types ?? [])
-    .map((d) => String(d.doc_type || ""))
-    .filter(Boolean);
+  const docTypes: DocTypeOption[] = (stats?.doc_types ?? [])
+    .map((d) => ({
+      value: String(d.doc_type || "").trim(),
+      count: typeof d.cnt === "number" ? d.cnt : undefined,
+    }))
+    .filter((d) => Boolean(d.value));
 
   const activeFilterCount = Object.values(filters).filter((v) => v.trim() !== "").length;
   const countyCount = stats?.counties_indexed.length ?? counties.length;
@@ -322,10 +352,11 @@ export default function App() {
                 loading={loading}
                 onSortChange={(nextSort) => {
                   setSort(nextSort);
-                  void runSearch(0, nextSort);
+                  void runSearch(0, { sort: nextSort });
                 }}
                 onPageChange={(nextOffset) => void runSearch(nextOffset)}
                 onSelect={(hit) => void handleSelectHit(hit)}
+                onSearchParty={handleSearchParty}
               />
             </>
           ) : (
@@ -376,6 +407,7 @@ export default function App() {
       <DocumentDrawer
         detail={detail}
         loading={detailLoading}
+        onSearchParty={handleSearchParty}
         onClose={() => {
           setDetail(null);
           setDetailLoading(false);
