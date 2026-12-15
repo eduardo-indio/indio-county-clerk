@@ -1,4 +1,5 @@
-import { FileText, X } from "lucide-react";
+import { X } from "lucide-react";
+import { useEffect } from "react";
 import type { DocumentDetail } from "../types";
 
 interface DocumentDrawerProps {
@@ -8,109 +9,153 @@ interface DocumentDrawerProps {
 }
 
 export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps) {
-  if (!detail && !loading) return null;
+  const isOpen = Boolean(detail || loading);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-base font-semibold text-slate-900">
-              {detail ? `${detail.county_slug.toUpperCase()} — #${detail.number || "N/A"}` : "Loading..."}
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div
+        className="fixed inset-0 bg-night/60 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Document detail"
+        className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-line bg-paper text-ink"
+      >
+        <div className="dark-surface flex items-start justify-between gap-4 border-b border-night-line bg-night px-6 py-5 text-paper">
+          <div>
+            <p className="label scene-tag text-smoke">Instrument Record</p>
+            <h2 className="mt-2 font-display text-xl font-semibold tracking-[-0.03em] text-paper sm:text-2xl">
+              {detail ? (
+                <>
+                  {detail.county_slug.toUpperCase()}
+                  <span className="mx-2 text-accent-light">/</span>
+                  <span className="font-mono font-medium">#{detail.number || "N/A"}</span>
+                </>
+              ) : (
+                "Loading record..."
+              )}
             </h2>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Close document detail"
+            className="border border-night-border p-2 text-paper transition-colors hover:border-paper hover:bg-night-surface"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-6 text-sm">
+        <div className="flex-1 space-y-6 overflow-y-auto p-6 text-sm">
           {loading || !detail ? (
-            <div className="py-12 text-center text-slate-400">Loading full record...</div>
+            <div className="py-16 text-center text-sm text-mute">Loading full record...</div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-4 text-xs sm:grid-cols-3">
-                <div>
-                  <div className="text-slate-400">Filed Date</div>
-                  <div className="font-mono font-semibold text-slate-800">
+              <dl className="grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-3">
+                <div className="bg-stone p-3.5">
+                  <dt className="field-label">Filed Date</dt>
+                  <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-ink">
                     {detail.filed_date ?? "—"}
-                  </div>
+                  </dd>
                 </div>
-                <div>
-                  <div className="text-slate-400">Document Type</div>
-                  <div className="font-semibold text-slate-800">{detail.doc_type ?? "—"}</div>
+                <div className="bg-stone p-3.5">
+                  <dt className="field-label">Document Type</dt>
+                  <dd className="mt-1 text-sm font-semibold text-ink">
+                    {detail.doc_type ?? "—"}
+                  </dd>
                 </div>
-                <div>
-                  <div className="text-slate-400">Subtype</div>
-                  <div className="font-semibold text-slate-800">{detail.subtype ?? "—"}</div>
+                <div className="bg-stone p-3.5">
+                  <dt className="field-label">Subtype</dt>
+                  <dd className="mt-1 text-sm font-medium text-ink">
+                    {detail.subtype ?? "—"}
+                  </dd>
                 </div>
-                <div>
-                  <div className="text-slate-400">Book / Vol / Page</div>
-                  <div className="font-mono text-slate-800">
+                <div className="bg-stone p-3.5">
+                  <dt className="field-label">Book / Vol / Page</dt>
+                  <dd className="mt-1 font-mono text-sm tabular-nums text-ink">
                     {[detail.book, detail.volume, detail.page].filter(Boolean).join(" / ") || "—"}
-                  </div>
+                  </dd>
                 </div>
-                <div>
-                  <div className="text-slate-400">Pages</div>
-                  <div className="font-semibold text-slate-800">{detail.n_pages ?? "—"}</div>
+                <div className="bg-stone p-3.5">
+                  <dt className="field-label">Pages</dt>
+                  <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-ink">
+                    {detail.n_pages ?? "—"}
+                  </dd>
                 </div>
-                <div>
-                  <div className="text-slate-400">Source</div>
-                  <div className="font-semibold capitalize text-slate-800">{detail.source}</div>
+                <div className="bg-stone p-3.5">
+                  <dt className="field-label">Source</dt>
+                  <dd className="mt-1 text-sm font-medium capitalize text-ink">
+                    {detail.source}
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
               <div>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Grantors ({detail.grantors.length})
+                <h3 className="label scene-tag mb-3 text-ink">
+                  Grantors{" "}
+                  <span className="font-mono tabular-nums text-mute">
+                    ({detail.grantors.length})
+                  </span>
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {detail.grantors.length ? (
                     detail.grantors.map((g, i) => (
                       <span
                         key={`${g}-${i}`}
-                        className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-900"
+                        className="border border-accent/25 bg-accent/[0.06] px-2.5 py-1 text-xs font-medium text-[#641524]"
                       >
                         {g}
                       </span>
                     ))
                   ) : (
-                    <span className="text-slate-400">None</span>
+                    <span className="text-xs text-ash">None</span>
                   )}
                 </div>
               </div>
 
               <div>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Grantees ({detail.grantees.length})
+                <h3 className="label scene-tag mb-3 text-ink">
+                  Grantees{" "}
+                  <span className="font-mono tabular-nums text-mute">
+                    ({detail.grantees.length})
+                  </span>
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {detail.grantees.length ? (
                     detail.grantees.map((g, i) => (
                       <span
                         key={`${g}-${i}`}
-                        className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-900"
+                        className="border border-line bg-stone px-2.5 py-1 text-xs font-medium text-ink"
                       >
                         {g}
                       </span>
                     ))
                   ) : (
-                    <span className="text-slate-400">None</span>
+                    <span className="text-xs text-ash">None</span>
                   )}
                 </div>
               </div>
 
               {detail.legals.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Legal Descriptions
-                  </h3>
-                  <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100">
+                  <h3 className="label scene-tag mb-3 text-ink">Legal Descriptions</h3>
+                  <pre className="dark-surface overflow-x-auto border border-night-line bg-night p-4 font-mono text-xs leading-relaxed text-paper">
                     {JSON.stringify(detail.legals, null, 2)}
                   </pre>
                 </div>
@@ -118,31 +163,41 @@ export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps
 
               {detail.remarks.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Remarks
-                  </h3>
-                  <ul className="list-disc space-y-1 pl-5 text-slate-700">
+                  <h3 className="label scene-tag mb-3 text-ink">Remarks</h3>
+                  <ol className="divide-y divide-line/70 border-y border-line">
                     {detail.remarks.map((r, i) => (
-                      <li key={i}>{r}</li>
+                      <li key={i} className="flex gap-4 py-2.5 text-sm text-graphite">
+                        <span className="font-mono text-xs tabular-nums text-accent">
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
+                        <span>{r}</span>
+                      </li>
                     ))}
-                  </ul>
+                  </ol>
                 </div>
               )}
 
               {detail.references.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    References / Chain of Title ({detail.references.length})
+                  <h3 className="label scene-tag mb-3 text-ink">
+                    References / Chain of Title{" "}
+                    <span className="font-mono tabular-nums text-mute">
+                      ({detail.references.length})
+                    </span>
                   </h3>
-                  <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                  <div className="divide-y divide-line/70 border border-line bg-parchment">
                     {detail.references.map((ref) => (
-                      <div key={ref.position} className="flex justify-between px-3 py-2 text-xs">
-                        <span className="font-mono text-slate-700">
+                      <div
+                        key={ref.position}
+                        className="flex items-center justify-between px-4 py-2.5 text-xs"
+                      >
+                        <span className="font-mono font-medium tabular-nums text-ink">
                           #{ref.ref_number || "—"}
                         </span>
-                        <span className="font-mono text-slate-500">
-                          {[ref.ref_book, ref.ref_volume, ref.ref_page].filter(Boolean).join(" / ") ||
-                            "—"}
+                        <span className="font-mono tabular-nums text-mute">
+                          {[ref.ref_book, ref.ref_volume, ref.ref_page]
+                            .filter(Boolean)
+                            .join(" / ") || "—"}
                         </span>
                       </div>
                     ))}
@@ -150,13 +205,13 @@ export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps
                 </div>
               )}
 
-              <div className="border-t border-slate-200 pt-3 font-mono text-[11px] text-slate-400">
+              <div className="border-t border-line pt-4 font-mono text-[11px] text-ash">
                 UUID: {detail.record_uuid}
               </div>
             </>
           )}
         </div>
-      </div>
+      </aside>
     </div>
   );
 }
