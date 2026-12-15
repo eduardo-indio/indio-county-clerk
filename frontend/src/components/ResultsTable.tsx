@@ -23,27 +23,27 @@ const SORTS: Array<{ value: SortOption; label: string }> = [
   { value: "updated_desc", label: "Recently synced" },
 ];
 
-function PartyList({ names, tone }: { names: string[]; tone: "indigo" | "emerald" }) {
-  if (!names.length) return <span className="text-xs text-slate-400">—</span>;
+function PartyList({ names, tone }: { names: string[]; tone: "grantor" | "grantee" }) {
+  if (!names.length) return <span className="text-xs text-ash">—</span>;
   const visible = names.slice(0, 3);
   const extra = names.length - visible.length;
   const cls =
-    tone === "indigo"
-      ? "bg-indigo-50 text-indigo-800 border-indigo-200"
-      : "bg-emerald-50 text-emerald-800 border-emerald-200";
+    tone === "grantor"
+      ? "border-accent/25 bg-accent/[0.06] text-[#641524]"
+      : "border-line bg-stone text-ink";
   return (
     <div className="flex flex-wrap gap-1">
       {visible.map((name, idx) => (
         <span
           key={`${name}-${idx}`}
-          className={`inline-block rounded border px-1.5 py-0.5 text-xs font-medium ${cls}`}
+          className={`inline-block border px-1.5 py-0.5 text-xs font-medium leading-tight ${cls}`}
         >
           {name}
         </span>
       ))}
       {extra > 0 && (
-        <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
-          +{extra} more
+        <span className="inline-block border border-line bg-paper px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-mute">
+          +{extra}
         </span>
       )}
     </div>
@@ -66,21 +66,27 @@ export function ResultsTable({
   const to = Math.min(offset + hits.length, total);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-        <div className="text-sm text-slate-600">
-          Showing <span className="font-semibold text-slate-900">{from}–{to}</span> of{" "}
-          <span className="font-semibold text-slate-900">{total.toLocaleString()}</span> results
-          <span className="ml-2 text-xs text-slate-400">({tookMs} ms)</span>
+    <div className="border border-line bg-parchment">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-sand px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mute">
+          <span className="label scene-tag text-ink">Results</span>
+          <span className="tabular-nums">
+            Showing{" "}
+            <span className="font-semibold text-ink">
+              {from}–{to}
+            </span>{" "}
+            of <span className="font-semibold text-ink">{total.toLocaleString()}</span>
+          </span>
+          <span className="font-mono text-xs tabular-nums text-ash">({tookMs} ms)</span>
         </div>
 
         <div className="flex items-center gap-2">
-          <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+          <ArrowUpDown className="h-3.5 w-3.5 text-mute" aria-hidden="true" />
           <select
             aria-label="Sort results"
             value={sort}
             onChange={(e) => onSortChange(e.target.value as SortOption)}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+            className="cursor-pointer border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink focus:border-accent focus:outline-none"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -92,27 +98,28 @@ export function ResultsTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <table className="min-w-full divide-y divide-line text-left text-sm">
+          <thead className="bg-stone text-[11px] font-medium uppercase tracking-[0.08em] text-mute">
             <tr>
-              <th className="px-4 py-3">Filed</th>
-              <th className="px-4 py-3">County / Inst #</th>
-              <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Grantors</th>
-              <th className="px-4 py-3">Grantees</th>
-              <th className="px-4 py-3">Book / Vol / Pg</th>
+              <th className="px-4 py-3 font-medium">Filed</th>
+              <th className="px-4 py-3 font-medium">County / Inst #</th>
+              <th className="px-4 py-3 font-medium">Type</th>
+              <th className="px-4 py-3 font-medium">Grantors</th>
+              <th className="px-4 py-3 font-medium">Grantees</th>
+              <th className="px-4 py-3 font-medium">Book / Vol / Pg</th>
+              <th className="w-8 px-3 py-3" aria-label="Open record" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line/70">
             {loading && hits.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
-                  Searching Manticore...
+                <td colSpan={7} className="px-4 py-14 text-center text-sm text-mute">
+                  Searching Manticore index...
                 </td>
               </tr>
             ) : hits.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-14 text-center text-sm text-mute">
                   No documents matched your query.
                 </td>
               </tr>
@@ -121,29 +128,34 @@ export function ResultsTable({
                 <tr
                   key={hit.manticore_id}
                   onClick={() => onSelect(hit)}
-                  className="cursor-pointer transition hover:bg-indigo-50/40"
+                  className="indio-row cursor-pointer"
                 >
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums text-graphite">
                     {hit.filed_date ?? "—"}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <div className="font-medium capitalize text-slate-900">{hit.county_slug}</div>
-                    <div className="font-mono text-xs text-slate-500">{hit.number || "—"}</div>
+                  <td className="whitespace-nowrap px-4 py-3.5">
+                    <div className="font-medium capitalize text-ink">{hit.county_slug}</div>
+                    <div className="font-mono text-xs tabular-nums text-mute">
+                      {hit.number || "—"}
+                    </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-slate-800">{hit.doc_type || "—"}</div>
-                    {hit.subtype && (
-                      <div className="text-xs text-slate-500">{hit.subtype}</div>
-                    )}
+                  <td className="px-4 py-3.5">
+                    <div className="font-medium text-ink">{hit.doc_type || "—"}</div>
+                    {hit.subtype && <div className="text-xs text-mute">{hit.subtype}</div>}
                   </td>
-                  <td className="max-w-xs px-4 py-3">
-                    <PartyList names={hit.grantors} tone="indigo" />
+                  <td className="max-w-xs px-4 py-3.5">
+                    <PartyList names={hit.grantors} tone="grantor" />
                   </td>
-                  <td className="max-w-xs px-4 py-3">
-                    <PartyList names={hit.grantees} tone="emerald" />
+                  <td className="max-w-xs px-4 py-3.5">
+                    <PartyList names={hit.grantees} tone="grantee" />
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums text-mute">
                     {[hit.book, hit.volume, hit.page].filter(Boolean).join(" / ") || "—"}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5 text-right">
+                    <span className="row-arrow inline-block text-base" aria-hidden="true">
+                      →
+                    </span>
                   </td>
                 </tr>
               ))
@@ -152,27 +164,28 @@ export function ResultsTable({
         </table>
       </div>
 
-      <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+      <div className="flex items-center justify-between border-t border-line bg-sand px-4 py-3">
         <button
           type="button"
           disabled={offset === 0 || loading}
           onClick={() => onPageChange(Math.max(0, offset - limit))}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 border border-line bg-paper px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-paper disabled:hover:text-ink"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Previous
         </button>
-        <span className="text-xs text-slate-500">
-          Page {Math.floor(offset / limit) + 1} of {Math.max(1, Math.ceil(total / limit))}
+        <span className="font-mono text-xs tabular-nums text-mute">
+          Page <span className="font-medium text-ink">{Math.floor(offset / limit) + 1}</span> of{" "}
+          <span className="font-medium text-ink">{Math.max(1, Math.ceil(total / limit))}</span>
         </span>
         <button
           type="button"
           disabled={offset + limit >= total || loading}
           onClick={() => onPageChange(offset + limit)}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 border border-line bg-paper px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-paper disabled:hover:text-ink"
         >
           Next
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
     </div>
