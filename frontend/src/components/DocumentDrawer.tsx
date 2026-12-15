@@ -1,14 +1,21 @@
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { useEffect } from "react";
+import {
+  buildCountyRecordsPartyUrl,
+  buildCountyRecordsRecordUrl,
+  getCountyRecordsDatabase,
+  getCountyRecordsRecordHint,
+} from "../countyrecords";
 import type { DocumentDetail } from "../types";
 
 interface DocumentDrawerProps {
   detail: DocumentDetail | null;
   loading: boolean;
+  onSearchParty: (name: string) => void;
   onClose: () => void;
 }
 
-export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps) {
+export function DocumentDrawer({ detail, loading, onSearchParty, onClose }: DocumentDrawerProps) {
   const isOpen = Boolean(detail || loading);
 
   useEffect(() => {
@@ -21,6 +28,10 @@ export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const crRecordUrl = detail ? buildCountyRecordsRecordUrl(detail) : null;
+  const crRecordHint = detail ? getCountyRecordsRecordHint(detail) : null;
+  const crDb = detail ? getCountyRecordsDatabase(detail.county_slug) : null;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -61,6 +72,28 @@ export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+
+        {detail && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-sand px-6 py-3">
+            <div className="min-w-0">
+              <p className="label text-mute">CountyRecords.com</p>
+              <p className="mt-0.5 truncate font-mono text-xs text-graphite">
+                {crRecordHint ?? "County not available on CountyRecords.com"}
+              </p>
+            </div>
+            {crRecordUrl && (
+              <a
+                href={crRecordUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-accent min-h-9 shrink-0 px-3.5 text-xs"
+              >
+                <span>Open in countyrecords.com</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
 
         <div className="flex-1 space-y-6 overflow-y-auto p-6 text-sm">
           {loading || !detail ? (
@@ -115,14 +148,36 @@ export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {detail.grantors.length ? (
-                    detail.grantors.map((g, i) => (
-                      <span
-                        key={`${g}-${i}`}
-                        className="border border-accent/25 bg-accent/[0.06] px-2.5 py-1 text-xs font-medium text-[#641524]"
-                      >
-                        {g}
-                      </span>
-                    ))
+                    detail.grantors.map((g, i) => {
+                      const crPartyUrl = buildCountyRecordsPartyUrl(detail.county_slug, g);
+                      return (
+                        <span
+                          key={`${g}-${i}`}
+                          className="inline-flex items-stretch border border-accent/25 bg-accent/[0.06] text-xs font-medium text-[#641524]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onSearchParty(g)}
+                            title={`Search "${g}" in County Clerk Index`}
+                            className="cursor-pointer px-2.5 py-1 text-left transition-colors hover:bg-accent hover:text-white"
+                          >
+                            {g}
+                          </button>
+                          {crPartyUrl && (
+                            <a
+                              href={crPartyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Search "${g}" in countyrecords.com${crDb ? ` (${crDb})` : ""}`}
+                              aria-label={`Search ${g} in countyrecords.com`}
+                              className="inline-flex items-center border-l border-accent/25 px-1.5 text-accent/80 transition-colors hover:bg-accent hover:text-white"
+                            >
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          )}
+                        </span>
+                      );
+                    })
                   ) : (
                     <span className="text-xs text-ash">None</span>
                   )}
@@ -138,14 +193,36 @@ export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {detail.grantees.length ? (
-                    detail.grantees.map((g, i) => (
-                      <span
-                        key={`${g}-${i}`}
-                        className="border border-line bg-stone px-2.5 py-1 text-xs font-medium text-ink"
-                      >
-                        {g}
-                      </span>
-                    ))
+                    detail.grantees.map((g, i) => {
+                      const crPartyUrl = buildCountyRecordsPartyUrl(detail.county_slug, g);
+                      return (
+                        <span
+                          key={`${g}-${i}`}
+                          className="inline-flex items-stretch border border-line bg-stone text-xs font-medium text-ink"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onSearchParty(g)}
+                            title={`Search "${g}" in County Clerk Index`}
+                            className="cursor-pointer px-2.5 py-1 text-left transition-colors hover:bg-ink hover:text-paper"
+                          >
+                            {g}
+                          </button>
+                          {crPartyUrl && (
+                            <a
+                              href={crPartyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Search "${g}" in countyrecords.com${crDb ? ` (${crDb})` : ""}`}
+                              aria-label={`Search ${g} in countyrecords.com`}
+                              className="inline-flex items-center border-l border-line px-1.5 text-mute transition-colors hover:bg-ink hover:text-paper"
+                            >
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          )}
+                        </span>
+                      );
+                    })
                   ) : (
                     <span className="text-xs text-ash">None</span>
                   )}

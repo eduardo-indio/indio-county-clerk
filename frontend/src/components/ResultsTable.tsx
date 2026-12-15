@@ -1,4 +1,5 @@
-import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { buildCountyRecordsRecordUrl, getCountyRecordsRecordHint } from "../countyrecords";
 import type { SearchHit, SortOption } from "../types";
 
 interface ResultsTableProps {
@@ -12,6 +13,7 @@ interface ResultsTableProps {
   onSortChange: (sort: SortOption) => void;
   onPageChange: (nextOffset: number) => void;
   onSelect: (hit: SearchHit) => void;
+  onSearchParty: (name: string) => void;
 }
 
 const SORTS: Array<{ value: SortOption; label: string }> = [
@@ -23,23 +25,37 @@ const SORTS: Array<{ value: SortOption; label: string }> = [
   { value: "updated_desc", label: "Recently synced" },
 ];
 
-function PartyList({ names, tone }: { names: string[]; tone: "grantor" | "grantee" }) {
+function PartyList({
+  names,
+  tone,
+  onSelectParty,
+}: {
+  names: string[];
+  tone: "grantor" | "grantee";
+  onSelectParty: (name: string) => void;
+}) {
   if (!names.length) return <span className="text-xs text-ash">—</span>;
   const visible = names.slice(0, 3);
   const extra = names.length - visible.length;
   const cls =
     tone === "grantor"
-      ? "border-accent/25 bg-accent/[0.06] text-[#641524]"
-      : "border-line bg-stone text-ink";
+      ? "border-accent/25 bg-accent/[0.06] text-[#641524] hover:border-accent hover:bg-accent hover:text-white"
+      : "border-line bg-stone text-ink hover:border-ink hover:bg-ink hover:text-paper";
   return (
     <div className="flex flex-wrap gap-1">
       {visible.map((name, idx) => (
-        <span
+        <button
           key={`${name}-${idx}`}
-          className={`inline-block border px-1.5 py-0.5 text-xs font-medium leading-tight ${cls}`}
+          type="button"
+          title={`Search "${name}"`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectParty(name);
+          }}
+          className={`inline-block cursor-pointer border px-1.5 py-0.5 text-left text-xs font-medium leading-tight transition-colors ${cls}`}
         >
           {name}
-        </span>
+        </button>
       ))}
       {extra > 0 && (
         <span className="inline-block border border-line bg-paper px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-mute">
@@ -61,6 +77,7 @@ export function ResultsTable({
   onSortChange,
   onPageChange,
   onSelect,
+  onSearchParty,
 }: ResultsTableProps) {
   const from = total === 0 ? 0 : offset + 1;
   const to = Math.min(offset + hits.length, total);
@@ -107,7 +124,7 @@ export function ResultsTable({
               <th className="px-4 py-3 font-medium">Grantors</th>
               <th className="px-4 py-3 font-medium">Grantees</th>
               <th className="px-4 py-3 font-medium">Book / Vol / Pg</th>
-              <th className="w-8 px-3 py-3" aria-label="Open record" />
+              <th className="px-4 py-3 text-right font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line/70">
@@ -124,41 +141,68 @@ export function ResultsTable({
                 </td>
               </tr>
             ) : (
-              hits.map((hit) => (
-                <tr
-                  key={hit.manticore_id}
-                  onClick={() => onSelect(hit)}
-                  className="indio-row cursor-pointer"
-                >
-                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums text-graphite">
-                    {hit.filed_date ?? "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3.5">
-                    <div className="font-medium capitalize text-ink">{hit.county_slug}</div>
-                    <div className="font-mono text-xs tabular-nums text-mute">
-                      {hit.number || "—"}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <div className="font-medium text-ink">{hit.doc_type || "—"}</div>
-                    {hit.subtype && <div className="text-xs text-mute">{hit.subtype}</div>}
-                  </td>
-                  <td className="max-w-xs px-4 py-3.5">
-                    <PartyList names={hit.grantors} tone="grantor" />
-                  </td>
-                  <td className="max-w-xs px-4 py-3.5">
-                    <PartyList names={hit.grantees} tone="grantee" />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums text-mute">
-                    {[hit.book, hit.volume, hit.page].filter(Boolean).join(" / ") || "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3.5 text-right">
-                    <span className="row-arrow inline-block text-base" aria-hidden="true">
-                      →
-                    </span>
-                  </td>
-                </tr>
-              ))
+              hits.map((hit) => {
+                const crUrl = buildCountyRecordsRecordUrl(hit);
+                const crHint = getCountyRecordsRecordHint(hit);
+                return (
+                  <tr
+                    key={hit.manticore_id}
+                    onClick={() => onSelect(hit)}
+                    className="indio-row cursor-pointer"
+                  >
+                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums text-graphite">
+                      {hit.filed_date ?? "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <div className="font-medium capitalize text-ink">{hit.county_slug}</div>
+                      <div className="font-mono text-xs tabular-nums text-mute">
+                        {hit.number || "—"}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-medium text-ink">{hit.doc_type || "—"}</div>
+                      {hit.subtype && <div className="text-xs text-mute">{hit.subtype}</div>}
+                    </td>
+                    <td className="max-w-xs px-4 py-3.5">
+                      <PartyList
+                        names={hit.grantors}
+                        tone="grantor"
+                        onSelectParty={onSearchParty}
+                      />
+                    </td>
+                    <td className="max-w-xs px-4 py-3.5">
+                      <PartyList
+                        names={hit.grantees}
+                        tone="grantee"
+                        onSelectParty={onSearchParty}
+                      />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums text-mute">
+                      {[hit.book, hit.volume, hit.page].filter(Boolean).join(" / ") || "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-2.5">
+                        {crUrl && (
+                          <a
+                            href={crUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title={`Open in countyrecords.com${crHint ? ` (${crHint})` : ""}`}
+                            className="inline-flex items-center gap-1 border border-line bg-paper px-2 py-1 text-[11px] font-medium text-ink transition-colors hover:border-accent hover:bg-accent hover:text-white"
+                          >
+                            <span>CountyRecords</span>
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        )}
+                        <span className="row-arrow inline-block text-base" aria-hidden="true">
+                          →
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

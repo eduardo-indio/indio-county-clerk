@@ -1,5 +1,7 @@
+import { ExternalLink } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { batchSearchDocuments } from "../api";
+import { buildCountyRecordsRecordUrl, getCountyRecordsRecordHint } from "../countyrecords";
 import type { BatchSearchResponse, CountySummary, SearchHit, SearchMode } from "../types";
 
 interface BatchSearchViewProps {
@@ -163,34 +165,59 @@ export function BatchSearchView({ counties, apiKey, onSelectHit }: BatchSearchVi
 
               {item.hits.length > 0 ? (
                 <div className="divide-y divide-line/70">
-                  {item.hits.map((hit) => (
-                    <button
-                      key={hit.manticore_id}
-                      type="button"
-                      onClick={() => onSelectHit(hit)}
-                      className="indio-row flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left text-xs"
-                    >
-                      <span className="shrink-0 font-mono tabular-nums text-mute">
-                        {hit.filed_date ?? "—"} ·{" "}
-                        <span className="capitalize text-ink">{hit.county_slug}</span> · #
-                        {hit.number || "—"}
-                      </span>
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span className="truncate text-graphite">
-                          <span className="font-medium text-ink">{hit.doc_type || "—"}</span>
-                          {hit.grantors.length > 0 && (
-                            <span className="text-mute">
-                              {" "}
-                              — {hit.grantors.slice(0, 2).join(", ")}
-                            </span>
+                  {item.hits.map((hit) => {
+                    const crUrl = buildCountyRecordsRecordUrl(hit);
+                    const crHint = getCountyRecordsRecordHint(hit);
+                    return (
+                      <div
+                        key={hit.manticore_id}
+                        className="indio-row flex items-center justify-between gap-3 px-4 py-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSelectHit(hit)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-4 py-0.5 text-left"
+                        >
+                          <span className="shrink-0 font-mono tabular-nums text-mute">
+                            {hit.filed_date ?? "—"} ·{" "}
+                            <span className="capitalize text-ink">{hit.county_slug}</span> · #
+                            {hit.number || "—"}
+                          </span>
+                          <span className="truncate text-graphite">
+                            <span className="font-medium text-ink">{hit.doc_type || "—"}</span>
+                            {hit.grantors.length > 0 && (
+                              <span className="text-mute">
+                                {" "}
+                                — {hit.grantors.slice(0, 2).join(", ")}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          {crUrl && (
+                            <a
+                              href={crUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Open in countyrecords.com${crHint ? ` (${crHint})` : ""}`}
+                              className="inline-flex items-center gap-1 border border-line bg-paper px-2 py-1 text-[11px] font-medium text-ink transition-colors hover:border-accent hover:bg-accent hover:text-white"
+                            >
+                              <span>CountyRecords</span>
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
                           )}
-                        </span>
-                        <span className="row-arrow shrink-0 font-sans text-sm" aria-hidden="true">
-                          →
-                        </span>
-                      </span>
-                    </button>
-                  ))}
+                          <button
+                            type="button"
+                            onClick={() => onSelectHit(hit)}
+                            aria-label="Open record detail"
+                            className="row-arrow font-sans text-sm"
+                          >
+                            →
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="px-4 py-3 text-xs text-ash">No matching instruments.</div>

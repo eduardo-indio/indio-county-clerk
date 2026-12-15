@@ -1,4 +1,5 @@
 import type { CountySummary, DocumentSource } from "../types";
+import { DocTypeCombobox, type DocTypeOption } from "./DocTypeCombobox";
 
 export interface FilterState {
   county: string;
@@ -15,7 +16,7 @@ export interface FilterState {
 interface FilterPanelProps {
   filters: FilterState;
   counties: CountySummary[];
-  docTypes: string[];
+  docTypes: DocTypeOption[];
   onChange: (next: FilterState) => void;
   onReset: () => void;
 }
@@ -64,21 +65,14 @@ export function FilterPanel({
           </select>
         </label>
 
-        <label className="block">
+        <div className="block">
           <span className="field-label">Document Type</span>
-          <input
-            list="doc-type-options"
+          <DocTypeCombobox
             value={filters.docType}
-            onChange={(e) => update("docType", e.target.value)}
-            placeholder="e.g. DEED, ASSIGNMENT"
-            className="field-input"
+            options={docTypes}
+            onChange={(next) => update("docType", next)}
           />
-          <datalist id="doc-type-options">
-            {docTypes.map((dt) => (
-              <option key={dt} value={dt} />
-            ))}
-          </datalist>
-        </label>
+        </div>
 
         <label className="block">
           <span className="field-label">Filed From</span>
