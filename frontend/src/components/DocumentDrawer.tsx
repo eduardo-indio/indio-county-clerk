@@ -1,10 +1,12 @@
 import { ExternalLink, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, type MouseEvent } from "react";
 import {
   buildCountyRecordsPartyUrl,
   buildCountyRecordsRecordUrl,
+  copyPartyNameToClipboard,
   getCountyRecordsDatabase,
   getCountyRecordsRecordHint,
+  openCountyRecordsRecord,
 } from "../countyrecords";
 import type { DocumentDetail } from "../types";
 
@@ -86,6 +88,11 @@ export function DocumentDrawer({ detail, loading, onSearchParty, onClose }: Docu
                 href={crRecordUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  void openCountyRecordsRecord(detail);
+                }}
                 className="btn btn-accent min-h-9 shrink-0 px-3.5 text-xs"
               >
                 <span>Open in countyrecords.com</span>
@@ -168,8 +175,9 @@ export function DocumentDrawer({ detail, loading, onSearchParty, onClose }: Docu
                               href={crPartyUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={`Search "${g}" in countyrecords.com${crDb ? ` (${crDb})` : ""}`}
-                              aria-label={`Search ${g} in countyrecords.com`}
+                              onClick={() => copyPartyNameToClipboard(g)}
+                              title={`Open countyrecords.com${crDb ? ` (${crDb})` : ""} & copy "${g}"`}
+                              aria-label={`Open countyrecords.com and copy ${g}`}
                               className="inline-flex items-center border-l border-accent/25 px-1.5 text-accent/80 transition-colors hover:bg-accent hover:text-white"
                             >
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -213,8 +221,9 @@ export function DocumentDrawer({ detail, loading, onSearchParty, onClose }: Docu
                               href={crPartyUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={`Search "${g}" in countyrecords.com${crDb ? ` (${crDb})` : ""}`}
-                              aria-label={`Search ${g} in countyrecords.com`}
+                              onClick={() => copyPartyNameToClipboard(g)}
+                              title={`Open countyrecords.com${crDb ? ` (${crDb})` : ""} & copy "${g}"`}
+                              aria-label={`Open countyrecords.com and copy ${g}`}
                               className="inline-flex items-center border-l border-line px-1.5 text-mute transition-colors hover:bg-ink hover:text-paper"
                             >
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />

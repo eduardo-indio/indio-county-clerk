@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     pgsslmode: str = "require"
     pg_statement_timeout_ms: int = 15_000
 
+    # Optional CountyRecords.com credentials for $0 document URL resolution
+    countyrecords_username: str = ""
+    countyrecords_password: str = ""
+    countyrecords_timeout_seconds: float = Field(default=30.0, gt=0)
+    countyrecords_cache_ttl_seconds: float = Field(default=3600.0, ge=0)
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

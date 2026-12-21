@@ -13,6 +13,8 @@ services:
       PGPASSWORD: ${PGPASSWORD:-}
       PGSSLMODE: ${PGSSLMODE:-require}
       API_KEY: ${API_KEY:-}
+      COUNTYRECORDS_USERNAME: ${COUNTYRECORDS_USERNAME:-}
+      COUNTYRECORDS_PASSWORD: ${COUNTYRECORDS_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001}
     networks:
       - default
