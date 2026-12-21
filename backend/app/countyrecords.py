@@ -82,6 +82,8 @@ DEFAULT_HEADER: tuple[str, ...] = (
 _DB_CODE_RE = re.compile(r"^[A-Z0-9]{4,8}$")
 _WORD_RE = re.compile(r"[A-Z0-9]{2,}")
 _STOP_WORDS = frozenset({"THE", "AND", "OF", "ET", "AL", "UX", "LLC", "INC", "LP", "LTD", "TRUST"})
+_THRU_DATE_RE = re.compile(r"\bthru\s+(\d{1,2}/\d{1,2}/\d{4})\b", re.I)
+_OPTION_RE = re.compile(r'<option[^>]*value=["\']?([A-Z0-9]{4,8})["\']?[^>]*>([^<]+)</option>')
 
 
 @dataclass(frozen=True)
@@ -178,6 +180,29 @@ def parse_results(page: str) -> list[CountyRecordsRow]:
     return rows
 
 
+def _normalize_id(value: str) -> str:
+    """Normalize instrument/volume/page identifiers for lenient comparison."""
+    cleaned = re.sub(r"[^A-Z0-9]", "", value.strip().upper())
+    if cleaned.isdigit():
+        return cleaned.lstrip("0") or "0"
+    return cleaned
+
+
+def parse_database_thru_dates(page: str) -> dict[str, tuple[str, str]]:
+    """Extract database code -> (iso_date, mdy_str) from hfweb.aspx <select> options."""
+    thru_dates: dict[str, tuple[str, str]] = {}
+    for code, raw_label in _OPTION_RE.findall(page):
+        label = re.sub(r"\s+", " ", html.unescape(raw_label)).strip()
+        m = _THRU_DATE_RE.search(label)
+        if not m:
+            continue
+        mdy_str = m.group(1)
+        iso = _iso_from_mdy(mdy_str)
+        if iso:
+            thru_dates[code.upper()] = (iso, mdy_str)
+    return thru_dates
+
+
 def find_match(
     rows: list[CountyRecordsRow],
     *,
@@ -186,6 +211,7 @@ def find_match(
     page: str = "",
     filed_date: str | None = None,
     parties: list[str] | None = None,
+    allow_volume_page_fallback: bool = False,
 ) -> CountyRecordsRow | None:
     """Match a CountyRecords search row to our indexed record."""
     candidates = [r for r in rows if r.href]
@@ -193,18 +219,46 @@ def find_match(
         return None
 
     wanted_num = number.strip().upper()
+    v_norm = _normalize_id(volume) if volume.strip() else ""
+    p_norm = _normalize_id(page) if page.strip() else ""
+
     if wanted_num:
         exact = [r for r in candidates if r.inst_no.upper() == wanted_num]
         if not exact:
+            wanted_norm = _normalize_id(wanted_num)
+            exact = [r for r in candidates if _normalize_id(r.inst_no) == wanted_norm]
+        if exact:
+            candidates = exact
+        elif allow_volume_page_fallback and (v_norm or p_norm):
+            vol_page = [
+                r
+                for r in candidates
+                if (not v_norm or _normalize_id(r.volume) == v_norm)
+                and (not p_norm or _normalize_id(r.page) == p_norm)
+            ]
+            if not vol_page:
+                return None
+            # When falling back to Vol/Pg without an instrument # match, require date or party
+            # corroboration if multiple candidates exist (or when available).
+            if filed_date:
+                by_date = [r for r in vol_page if r.filed_date == filed_date[:10]]
+                if by_date:
+                    vol_page = by_date
+            if len(vol_page) > 1 and parties:
+                by_party = [
+                    r for r in vol_page if _parties_overlap(parties, [r.grantor, r.grantee])
+                ]
+                if by_party:
+                    vol_page = by_party
+            candidates = vol_page
+        else:
             return None
-        candidates = exact
-    elif volume.strip() or page.strip():
-        v = volume.strip().upper()
-        p = page.strip().upper()
+    elif v_norm or p_norm:
         exact = [
             r
             for r in candidates
-            if (not v or r.volume.upper() == v) and (not p or r.page.upper() == p)
+            if (not v_norm or _normalize_id(r.volume) == v_norm)
+            and (not p_norm or _normalize_id(r.page) == p_norm)
         ]
         if exact:
             candidates = exact
@@ -284,6 +338,7 @@ class CountyRecordsResolver:
         self._lock = asyncio.Lock()
         self._client: httpx.AsyncClient | None = None
         self._selected_database: str | None = None
+        self._db_thru_dates: dict[str, tuple[str, str]] = {}
         self._last_request_at: float = 0.0
         self._cache: dict[tuple[str, ...], tuple[float, CountyRecordsResolution]] = {}
 
@@ -328,6 +383,9 @@ class CountyRecordsResolver:
         resp.raise_for_status()
         if "Invalid User ID or Password" in resp.text:
             raise RuntimeError("CountyRecords credentials rejected")
+        parsed_thru = parse_database_thru_dates(resp.text)
+        if parsed_thru:
+            self._db_thru_dates.update(parsed_thru)
         self._selected_database = database
 
     async def _search_once(
@@ -436,6 +494,7 @@ class CountyRecordsResolver:
             try:
                 for attempt in attempts:
                     rows = await self._search_once(db, **attempt)
+                    is_vol_page_attempt = "volume" in attempt or "page" in attempt
                     match = find_match(
                         rows,
                         number=clean_number,
@@ -443,6 +502,7 @@ class CountyRecordsResolver:
                         page=clean_page,
                         filed_date=clean_date,
                         parties=parties,
+                        allow_volume_page_fallback=is_vol_page_attempt,
                     )
                     if match and match.href:
                         result = CountyRecordsResolution(
@@ -463,11 +523,25 @@ class CountyRecordsResolver:
                     message=f"CountyRecords lookup unavailable ({exc}); opened county search.",
                 )
 
+        thru_info = self._db_thru_dates.get(db)
+        if thru_info and clean_date and clean_date > thru_info[0]:
+            fallback_msg = (
+                f"CountyRecords ({db}) is indexed through {thru_info[1]}; "
+                f"record filed {clean_date} is not available yet."
+            )
+        elif thru_info:
+            fallback_msg = (
+                f"No exact match found in CountyRecords ({db}, thru {thru_info[1]}); "
+                "opened county search."
+            )
+        else:
+            fallback_msg = "No exact document match on CountyRecords; opened county search."
+
         result = CountyRecordsResolution(
             url=fallback_url,
             database=db,
             match_type="database",
-            message="No exact document match on CountyRecords; opened county search.",
+            message=fallback_msg,
         )
         self._cache[cache_key] = (time.monotonic() + min(self._cache_ttl, 300.0), result)
         return result

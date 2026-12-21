@@ -304,6 +304,47 @@ function renderPopupLoading(popup: Window, database: string, hint: string | null
   }
 }
 
+function renderPopupFallback(
+  popup: Window,
+  targetUrl: string,
+  message: string,
+  copiedLabel: string | null
+): void {
+  try {
+    popup.document.title = "CountyRecords.com — Opening County Search";
+    popup.document.body.style.cssText =
+      "margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;" +
+      "background:#f7f4ee;color:#1d1b18;font-family:system-ui,-apple-system,sans-serif;";
+    const box = popup.document.createElement("div");
+    box.style.cssText =
+      "padding:24px 28px;border:1px solid #d7d0c3;background:#fbf9f4;max-width:480px;text-align:center;";
+    const heading = popup.document.createElement("p");
+    heading.textContent = "Opening CountyRecords.com Search…";
+    heading.style.cssText = "margin:0 0 10px;font-weight:600;font-size:15px;";
+    const msg = popup.document.createElement("p");
+    msg.textContent = message;
+    msg.style.cssText = "margin:0 0 10px;color:#4e483f;font-size:13px;line-height:1.45;";
+    box.append(heading, msg);
+    if (copiedLabel) {
+      const copied = popup.document.createElement("p");
+      copied.textContent = `Copied ${copiedLabel} to clipboard for quick search.`;
+      copied.style.cssText =
+        "margin:0 0 14px;color:#665f55;font-size:12px;font-family:monospace;";
+      box.append(copied);
+    }
+    const link = popup.document.createElement("a");
+    link.href = targetUrl;
+    link.textContent = "Continue to CountyRecords.com →";
+    link.style.cssText =
+      "display:inline-block;padding:8px 14px;background:#8d1f35;color:#fff;" +
+      "text-decoration:none;font-size:12px;font-weight:600;";
+    box.append(link);
+    popup.document.body.replaceChildren(box);
+  } catch {
+    // Ignore popup DOM errors.
+  }
+}
+
 export async function openCountyRecordsRecord(
   record: CountyRecordsRecordInput,
   apiKey?: string
@@ -321,6 +362,8 @@ export async function openCountyRecordsRecord(
   }
 
   let targetUrl = fallbackUrl;
+  let matchType: "document" | "database" = "database";
+  let fallbackMessage: string | null = null;
   try {
     const resolved = await resolveCountyRecordsUrl(
       {
@@ -338,8 +381,31 @@ export async function openCountyRecordsRecord(
     if (resolved.url) {
       targetUrl = resolved.url;
     }
+    matchType = resolved.match_type;
+    fallbackMessage = resolved.message ?? null;
   } catch {
-    // Fall back to the county database landing URL.
+    fallbackMessage = "Could not resolve direct document link; opened county search.";
+  }
+
+  if (matchType === "database") {
+    const copyValue = (record.number ?? "").trim() || (record.volume || record.book || "").trim();
+    const copiedLabel = (record.number ?? "").trim()
+      ? `#${(record.number ?? "").trim()}`
+      : copyValue
+        ? `Vol ${copyValue}`
+        : null;
+    if (copyValue) {
+      copyPartyNameToClipboard(copyValue);
+    }
+    if (popup && !popup.closed && fallbackMessage) {
+      renderPopupFallback(popup, targetUrl, fallbackMessage, copiedLabel);
+      window.setTimeout(() => {
+        if (!popup.closed) {
+          popup.location.replace(targetUrl);
+        }
+      }, 2200);
+      return;
+    }
   }
 
   if (popup && !popup.closed) {

@@ -10,8 +10,10 @@ from app.config import Settings
 from app.countyrecords import (
     CountyRecordsResolution,
     CountyRecordsResolver,
+    CountyRecordsRow,
     database_landing_url,
     find_match,
+    parse_database_thru_dates,
     parse_results,
 )
 from app.main import create_app
@@ -41,6 +43,76 @@ def test_parse_results_and_find_match():
     assert match.docno == "F1386781"
 
     assert find_match(rows, number="NOPE") is None
+
+    # Leading zeros / normalized instrument number match
+    padded_row = CountyRecordsRow(
+        docno="E0032942",
+        inst_no="00246736",
+        volume="1031",
+        page="760",
+        filed_date="2024-12-31",
+        grantor="NAIL JAMES JR",
+        grantee="DE WEST TEXAS LLC",
+        href="/scripts/hfpage.aspx?Appl=MAR&Doctype=TP&DocNo=E0032942",
+    )
+    assert find_match([padded_row], number="246736") == padded_row
+
+    # Volume/Page fallback when CountyRecords row has blank inst_no
+    blank_inst_row = CountyRecordsRow(
+        docno="A0013370",
+        inst_no="",
+        volume="7",
+        page="45",
+        filed_date="1906-12-26",
+        grantor="ORSON FRANK",
+        grantee="JONES W C",
+        href="/scripts/hfpage.aspx?Appl=MAR&Doctype=TP&DocNo=A0013370",
+    )
+    assert find_match([blank_inst_row], number="9999", volume="007", page="45") is None
+    assert (
+        find_match(
+            [blank_inst_row],
+            number="9999",
+            volume="007",
+            page="45",
+            filed_date="1906-12-26",
+            allow_volume_page_fallback=True,
+        )
+        == blank_inst_row
+    )
+
+
+def test_parse_database_thru_dates_and_out_of_range_message():
+    html_snippet = (
+        '<option value="MARTP">Martin County TX</option>'
+        '<option value="MARTP">Martin County, TX thru 11/25/2026</option>'
+    )
+    thru = parse_database_thru_dates(html_snippet)
+    assert thru["MARTP"] == ("2026-11-25", "11/25/2026")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/scripts/hfweb.aspx":
+            return httpx.Response(200, text=html_snippet)
+        return httpx.Response(200, text="No hits found. Try a different search.")
+
+    async def _run() -> None:
+        resolver = CountyRecordsResolver("demo", "secret", min_pause=0.0)
+        resolver._client = httpx.AsyncClient(
+            base_url="https://www.countyrecords.com",
+            transport=httpx.MockTransport(handler),
+        )
+        try:
+            res = await resolver.resolve_record(
+                database="MARTP", number="264569", filed_date="2026-12-11"
+            )
+            assert res.match_type == "database"
+            assert res.message is not None
+            assert "11/25/2026" in res.message
+            assert "2026-12-11" in res.message
+        finally:
+            await resolver.close()
+
+    asyncio.run(_run())
 
 
 def test_resolver_falls_back_when_unconfigured():
