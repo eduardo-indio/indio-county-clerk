@@ -390,8 +390,7 @@ class CountyRecordsResolver:
                 database=db,
                 match_type="database",
                 message=(
-                    "CountyRecords credentials not configured on backend; "
-                    "opened county search."
+                    "CountyRecords credentials not configured on backend; opened county search."
                 ),
             )
 
