@@ -1,50 +1,8 @@
+import { resolveCountyRecordsUrl } from "./api";
+
 // Texas county -> CountyRecords.com halFILE database code.
 // Derived from indio-scrapers/utils/scraper/scraper/data/county_sources.json.
-const COUNTYRECORDS_BASE = "https://www.countyrecords.com/scripts/hflook.aspx";
-
-const SEARCH_FIELDS: readonly string[] = [
-  "PRSERV",
-  "PRSERVB",
-  "PRRMNAME",
-  "PRFOLDER",
-  "PRQUEUE",
-  "TrackingNumber",
-  "FIELD7",
-  "BookType",
-  "Volume",
-  "SEARCHTYPEPAGE",
-  "Page",
-  "SEARCHTYPE11",
-  "FIELD11",
-  "FIELD12",
-  "FIELD12B",
-  "FIELD13",
-  "FIELD13B",
-  "CROSSNAMETYPE",
-  "CROSSNAMEFIELD",
-  "FIELD14",
-  "FIELD15",
-  "Sub_Block_Lot",
-  "Sub_Block_LotB",
-  "Sub_Block_LotC",
-  "SEARCHTYPEABSTRACT",
-  "Abstract",
-  "SEARCHTYPEACRES",
-  "Acres",
-  "AcresB",
-  "FIELD19",
-  "Consideration",
-  "Parcel_ID",
-  "FIELD20",
-  "Remarks",
-  "Sec_Twn_Rnge",
-  "Sec_Twn_RngeB",
-  "Sec_Twn_RngeC",
-  "Sec_Twn_RngeD",
-  "Sec_Twn_RngeE",
-  "Sec_Twn_RngeF",
-  "ORDERBY",
-];
+const COUNTYRECORDS_LANDING = "https://www.countyrecords.com/scripts/hfweb.aspx";
 
 const COUNTYRECORDS_DB_BY_COUNTY: Readonly<Record<string, string>> = {
   anderson: "ADRTP",
@@ -298,94 +256,104 @@ function formatMdy(isoDate?: string | null): string {
   return `${match[2]}/${match[3]}/${match[1]}`;
 }
 
-function wrapWildcard(value: string): string {
-  const stripped = value.trim().replace(/^%+|%+$/g, "");
-  return stripped ? `%${stripped}%` : "";
-}
-
-function buildUrl(
-  database: string,
-  overrides: Partial<Record<string, string>>
-): string {
-  const params = new URLSearchParams();
-  params.set("database", database);
-
-  const values: Record<string, string> = {};
-  for (const field of SEARCH_FIELDS) {
-    values[field] = "";
-  }
-  Object.assign(values, {
-    BookType: "halCode",
-    SEARCHTYPEPAGE: "begin",
-    SEARCHTYPE11: "EXACT",
-    FIELD11: " ",
-    CROSSNAMETYPE: "begin",
-    Sub_Block_Lot: "halCode",
-    SEARCHTYPEABSTRACT: "EXACT",
-    Abstract: "halCode",
-    SEARCHTYPEACRES: "RANGE",
-    Sec_Twn_Rnge: "halCode",
-    ORDERBY: "primetable.Date_Filed, primetable.Instrument_No, primetable.PRSERV",
-  });
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value !== undefined) {
-      values[key] = value;
-    }
-  }
-
-  for (const field of SEARCH_FIELDS) {
-    params.set(field, values[field] ?? "");
-  }
-  params.set("detailsearch", "true");
-  return `${COUNTYRECORDS_BASE}?${params.toString()}`;
+export function buildCountyRecordsDatabaseUrl(countySlug: string): string | null {
+  const database = getCountyRecordsDatabase(countySlug);
+  if (!database) return null;
+  return `${COUNTYRECORDS_LANDING}?Database=${encodeURIComponent(database)}`;
 }
 
 export function buildCountyRecordsRecordUrl(record: CountyRecordsRecordInput): string | null {
-  const database = getCountyRecordsDatabase(record.county_slug);
-  if (!database) return null;
-
-  const numberPattern = wrapWildcard(record.number ?? "");
-  if (numberPattern) {
-    return buildUrl(database, { FIELD7: numberPattern });
-  }
-
-  const volume = (record.volume || record.book || "").trim();
-  const page = (record.page || "").trim();
-  if (volume || page) {
-    return buildUrl(database, { Volume: volume, Page: page });
-  }
-
-  const mdy = formatMdy(record.filed_date);
-  const firstParty = (record.grantors?.[0] || record.grantees?.[0] || "").trim();
-  if (mdy || firstParty) {
-    return buildUrl(database, {
-      FIELD12: mdy,
-      FIELD12B: mdy,
-      CROSSNAMEFIELD: firstParty,
-    });
-  }
-
-  return `https://www.countyrecords.com/scripts/hfweb.aspx?Database=${encodeURIComponent(database)}`;
+  // Safe GET fallback URL (selects the county database without triggering "No Database Selected").
+  // Left-clicks use openCountyRecordsRecord() to resolve the direct hfpage.aspx document URL.
+  return buildCountyRecordsDatabaseUrl(record.county_slug);
 }
 
 export function buildCountyRecordsPartyUrl(
   countySlug: string,
   partyName: string
 ): string | null {
-  const database = getCountyRecordsDatabase(countySlug);
+  if (!partyName.trim()) return null;
+  return buildCountyRecordsDatabaseUrl(countySlug);
+}
+
+export function copyPartyNameToClipboard(partyName: string): void {
   const cleaned = partyName.trim();
-  if (!database || !cleaned) return null;
-  return buildUrl(database, {
-    CROSSNAMEFIELD: cleaned,
-    CROSSNAMETYPE: "begin",
-  });
+  if (!cleaned || typeof navigator === "undefined" || !navigator.clipboard) return;
+  void navigator.clipboard.writeText(cleaned).catch(() => undefined);
+}
+
+function renderPopupLoading(popup: Window, database: string, hint: string | null): void {
+  try {
+    popup.document.title = "Opening CountyRecords.com…";
+    popup.document.body.style.cssText =
+      "margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;" +
+      "background:#f7f4ee;color:#1d1b18;font-family:system-ui,-apple-system,sans-serif;";
+    const box = popup.document.createElement("div");
+    box.style.cssText =
+      "padding:24px 28px;border:1px solid #d7d0c3;background:#fbf9f4;max-width:420px;text-align:center;";
+    const heading = popup.document.createElement("p");
+    heading.textContent = "Opening CountyRecords.com…";
+    heading.style.cssText = "margin:0 0 8px;font-weight:600;font-size:15px;";
+    const sub = popup.document.createElement("p");
+    sub.textContent = hint ? `Resolving ${hint}` : `Selecting database ${database}`;
+    sub.style.cssText = "margin:0;color:#665f55;font-size:12px;font-family:monospace;";
+    box.append(heading, sub);
+    popup.document.body.replaceChildren(box);
+  } catch {
+    // Ignore cross-origin or popup document access errors.
+  }
+}
+
+export async function openCountyRecordsRecord(
+  record: CountyRecordsRecordInput,
+  apiKey?: string
+): Promise<void> {
+  const database = getCountyRecordsDatabase(record.county_slug);
+  if (!database) return;
+
+  const fallbackUrl = `${COUNTYRECORDS_LANDING}?Database=${encodeURIComponent(database)}`;
+  const hint = getCountyRecordsRecordHint(record);
+
+  // Open tab synchronously in the click gesture so popup blockers allow it.
+  const popup = window.open("", "_blank");
+  if (popup) {
+    renderPopupLoading(popup, database, hint);
+  }
+
+  let targetUrl = fallbackUrl;
+  try {
+    const resolved = await resolveCountyRecordsUrl(
+      {
+        database,
+        number: record.number ?? null,
+        book: record.book ?? null,
+        volume: record.volume ?? null,
+        page: record.page ?? null,
+        filed_date: record.filed_date ?? null,
+        grantors: record.grantors ? [...record.grantors] : [],
+        grantees: record.grantees ? [...record.grantees] : [],
+      },
+      apiKey
+    );
+    if (resolved.url) {
+      targetUrl = resolved.url;
+    }
+  } catch {
+    // Fall back to the county database landing URL.
+  }
+
+  if (popup && !popup.closed) {
+    popup.location.replace(targetUrl);
+  } else {
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
+  }
 }
 
 export function getCountyRecordsRecordHint(record: CountyRecordsRecordInput): string | null {
   const database = getCountyRecordsDatabase(record.county_slug);
   if (!database) return null;
-  const numberPattern = wrapWildcard(record.number ?? "");
-  if (numberPattern) return `${database} · ${numberPattern}`;
+  const num = (record.number ?? "").trim();
+  if (num) return `${database} · #${num}`;
   const volume = (record.volume || record.book || "").trim();
   const page = (record.page || "").trim();
   if (volume || page) return `${database} · Vol ${volume || "—"} / Pg ${page || "—"}`;

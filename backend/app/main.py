@@ -9,9 +9,10 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings
+from app.countyrecords import CountyRecordsResolver
 from app.manticore import ManticoreService
 from app.postgres import PostgresService
-from app.routers import documents, health, search
+from app.routers import countyrecords, documents, health, search
 
 _HEALTH_ACCESS_RE = re.compile(r'"[A-Z]+ /health(?:\?[^ ]*)? HTTP/')
 
@@ -44,12 +45,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         postgres = PostgresService(cfg.postgres_conninfo if cfg.postgres_configured else None)
         await postgres.open()
+        cr_resolver = CountyRecordsResolver(
+            cfg.countyrecords_username,
+            cfg.countyrecords_password,
+            timeout=cfg.countyrecords_timeout_seconds,
+            cache_ttl=cfg.countyrecords_cache_ttl_seconds,
+        )
         app.state.settings = cfg
         app.state.manticore = manticore
         app.state.postgres = postgres
+        app.state.countyrecords = cr_resolver
         try:
             yield
         finally:
+            await cr_resolver.close()
             await manticore.close()
             await postgres.close()
 
@@ -68,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(search.router, dependencies=[Depends(verify_api_key)])
     app.include_router(documents.router, dependencies=[Depends(verify_api_key)])
+    app.include_router(countyrecords.router, dependencies=[Depends(verify_api_key)])
     return app
 
 

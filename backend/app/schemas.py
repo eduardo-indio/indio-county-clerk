@@ -143,3 +143,23 @@ class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     manticore: str
     postgres: str
+
+
+class CountyRecordsResolveRequest(BaseModel):
+    database: str = Field(min_length=4, max_length=8)
+    number: str | None = None
+    book: str | None = None
+    volume: str | None = None
+    page: str | None = None
+    filed_date: date | None = None
+    grantors: list[str] = Field(default_factory=list)
+    grantees: list[str] = Field(default_factory=list)
+
+
+class CountyRecordsResolveResponse(BaseModel):
+    url: str
+    database: str
+    match_type: Literal["document", "database"]
+    docno: str | None = None
+    inst_no: str | None = None
+    message: str | None = None

@@ -1,5 +1,9 @@
 import { ArrowUpDown, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
-import { buildCountyRecordsRecordUrl, getCountyRecordsRecordHint } from "../countyrecords";
+import {
+  buildCountyRecordsRecordUrl,
+  getCountyRecordsRecordHint,
+  openCountyRecordsRecord,
+} from "../countyrecords";
 import type { SearchHit, SortOption } from "../types";
 
 interface ResultsTableProps {
@@ -187,7 +191,20 @@ export function ResultsTable({
                             href={crUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (
+                                e.metaKey ||
+                                e.ctrlKey ||
+                                e.shiftKey ||
+                                e.altKey ||
+                                e.button !== 0
+                              ) {
+                                return;
+                              }
+                              e.preventDefault();
+                              void openCountyRecordsRecord(hit);
+                            }}
                             title={`Open in countyrecords.com${crHint ? ` (${crHint})` : ""}`}
                             className="inline-flex items-center gap-1 border border-line bg-paper px-2 py-1 text-[11px] font-medium text-ink transition-colors hover:border-accent hover:bg-accent hover:text-white"
                           >
