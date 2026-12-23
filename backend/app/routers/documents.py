@@ -48,7 +48,7 @@ async def get_document(record_uuid: str, request: Request) -> DocumentDetail:
 async def list_counties(request: Request) -> list[CountySummary]:
     manticore_counts: dict[str, int] = {}
     try:
-        _, counties_raw, _ = await request.app.state.manticore.stats()
+        _, counties_raw, _, _ = await request.app.state.manticore.stats()
         for row in counties_raw:
             slug = str(row.get("county_slug") or "")
             if slug:
@@ -76,7 +76,7 @@ async def list_counties(request: Request) -> list[CountySummary]:
 @router.get("/stats", response_model=StatsResponse)
 async def get_stats(request: Request) -> StatsResponse:
     try:
-        total, counties, doc_types = await request.app.state.manticore.stats()
+        total, counties, doc_types, sources = await request.app.state.manticore.stats()
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"Manticore stats failed: {exc}") from exc
     pg = request.app.state.postgres
@@ -86,5 +86,6 @@ async def get_stats(request: Request) -> StatsResponse:
         manticore_documents=total,
         counties_indexed=counties,
         doc_types=doc_types,
+        sources_indexed=sources,
         postgres_connected=pg_ok,
     )

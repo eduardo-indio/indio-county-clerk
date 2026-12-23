@@ -129,6 +129,22 @@ export function DocumentDrawer({ detail, loading, onClose }: DocumentDrawerProps
                 </div>
               )}
 
+              {detail.ocr_text && (
+                <details className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <summary className="flex cursor-pointer items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <span>Document Text (OCR)</span>
+                    {detail.ocr_source && (
+                      <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium normal-case text-indigo-700">
+                        {detail.ocr_source}
+                      </span>
+                    )}
+                  </summary>
+                  <pre className="mt-3 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-md bg-white p-3 font-mono text-xs text-slate-800">
+                    {detail.ocr_text}
+                  </pre>
+                </details>
+              )}
+
               {detail.references.length > 0 && (
                 <div>
                   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">

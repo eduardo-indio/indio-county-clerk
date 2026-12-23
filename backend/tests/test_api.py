@@ -68,6 +68,12 @@ def test_build_manticore_payload_modes_filters_and_sort():
     assert fuzzy_payload["options"]["fuzzy"] == 1
     assert {"match": {"grantors_text": "ESTEVAN"}} in fuzzy_payload["query"]["bool"]["must"]
 
+    ocr_req = SearchRequest(query="MINERAL", field="ocr", mode="contains", source="neumo")
+    ocr_payload = build_manticore_search_payload(ocr_req, "clerk_documents")
+    ocr_must = ocr_payload["query"]["bool"]["must"]
+    assert {"query_string": "@ocr_text *MINERAL*"} in ocr_must
+    assert {"equals": {"source": "neumo"}} in ocr_must
+
 
 def test_search_batch_detail_and_optional_api_key():
     app = create_app(Settings(api_key="secret-123", pghost=""))
@@ -95,6 +101,10 @@ def test_search_batch_detail_and_optional_api_key():
                 27748,
                 [{"county_slug": "dawson", "cnt": 27748}],
                 [{"doc_type": "DEED", "cnt": 2872}],
+                [
+                    {"source": "texasfile", "cnt": 27000},
+                    {"source": "neumo", "cnt": 748},
+                ],
             )
         )
 
@@ -127,3 +137,4 @@ def test_search_batch_detail_and_optional_api_key():
         stats = client.get("/api/v1/stats", headers=headers)
         assert stats.status_code == 200
         assert stats.json()["manticore_documents"] == 27748
+        assert stats.json()["sources_indexed"][1]["source"] == "neumo"

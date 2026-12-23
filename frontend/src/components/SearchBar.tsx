@@ -22,6 +22,7 @@ const FIELDS: Array<{ value: SearchField; label: string }> = [
   { value: "legals", label: "Legal Desc." },
   { value: "number", label: "Instrument #" },
   { value: "remarks", label: "Remarks" },
+  { value: "ocr", label: "Document Text (OCR)" },
   { value: "all", label: "All Fields" },
 ];
 

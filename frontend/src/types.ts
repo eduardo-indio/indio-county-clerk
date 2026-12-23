@@ -5,7 +5,8 @@ export type SearchField =
   | "grantees"
   | "legals"
   | "remarks"
-  | "number";
+  | "number"
+  | "ocr";
 
 export type SearchMode = "match" | "exact" | "prefix" | "contains" | "fuzzy";
 
@@ -17,7 +18,7 @@ export type SortOption =
   | "number_desc"
   | "updated_desc";
 
-export type DocumentSource = "texasfile" | "courthousedirect";
+export type DocumentSource = string;
 
 export interface SearchRequest {
   query: string;
@@ -105,6 +106,7 @@ export interface DocumentDetail {
   source: string;
   county_slug: string;
   number: string;
+  instrument_date?: string | null;
   filed_date: string | null;
   book: string;
   volume: string;
@@ -118,6 +120,8 @@ export interface DocumentDetail {
   legals: unknown[];
   blob_uri: string | null;
   downloaded: boolean;
+  ocr_text?: string | null;
+  ocr_source?: string | null;
   first_seen_at: string | null;
   updated_at: string | null;
   references: DocumentReferenceItem[];
@@ -136,5 +140,6 @@ export interface StatsResponse {
   manticore_documents: number;
   counties_indexed: Array<{ county_slug: string; cnt: number }>;
   doc_types: Array<{ doc_type: string; cnt: number }>;
+  sources_indexed?: Array<{ source: string; cnt: number }>;
   postgres_connected: boolean;
 }
