@@ -1,4 +1,5 @@
 import type { CountySummary, DocumentSource } from "../types";
+import { DocTypeCombobox, type DocTypeOption } from "./DocTypeCombobox";
 
 export interface FilterState {
   county: string;
@@ -15,8 +16,8 @@ export interface FilterState {
 interface FilterPanelProps {
   filters: FilterState;
   counties: CountySummary[];
-  docTypes: string[];
   sources: Array<{ source: string; cnt: number }>;
+  docTypes: DocTypeOption[];
   onChange: (next: FilterState) => void;
   onReset: () => void;
 }
@@ -48,25 +49,25 @@ export function FilterPanel({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Filters</h2>
+    <div className="border border-line bg-stone p-5">
+      <div className="mb-5 flex items-center justify-between border-b border-line pb-3">
+        <h2 className="label scene-tag text-ink">Filters</h2>
         <button
           type="button"
           onClick={onReset}
-          className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+          className="label text-link text-accent hover:text-ink"
         >
           Reset all
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-          County
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="block">
+          <span className="field-label">County</span>
           <select
             value={filters.county}
             onChange={(e) => update("county", e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800"
+            className="field-input cursor-pointer"
           >
             <option value="">All counties</option>
             {counties.map((c) => (
@@ -80,48 +81,41 @@ export function FilterPanel({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-          Document Type
-          <input
-            list="doc-type-options"
+        <div className="block">
+          <span className="field-label">Document Type</span>
+          <DocTypeCombobox
             value={filters.docType}
-            onChange={(e) => update("docType", e.target.value)}
-            placeholder="e.g. DEED, ASSIGNMENT"
-            className="rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-800"
+            options={docTypes}
+            onChange={(next) => update("docType", next)}
           />
-          <datalist id="doc-type-options">
-            {docTypes.map((dt) => (
-              <option key={dt} value={dt} />
-            ))}
-          </datalist>
-        </label>
+        </div>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-          Filed From
+        <label className="block">
+          <span className="field-label">Filed From</span>
           <input
             type="date"
             value={filters.dateFrom}
             onChange={(e) => update("dateFrom", e.target.value)}
-            className="rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-800"
+            className="field-input font-mono"
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-          Filed To
+        <label className="block">
+          <span className="field-label">Filed To</span>
           <input
             type="date"
             value={filters.dateTo}
             onChange={(e) => update("dateTo", e.target.value)}
-            className="rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-800"
+            className="field-input font-mono"
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-          Source
+        <label className="block">
+          <span className="field-label">Source</span>
           <select
             value={filters.source}
             onChange={(e) => update("source", e.target.value as DocumentSource | "")}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800"
+            className="field-input cursor-pointer"
           >
             <option value="">All sources</option>
             {(sources.length > 0
@@ -139,43 +133,46 @@ export function FilterPanel({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-          Instrument # (exact)
+        <label className="block">
+          <span className="field-label">Instrument # (Exact)</span>
           <input
             type="text"
             value={filters.number}
             onChange={(e) => update("number", e.target.value)}
             placeholder="e.g. 1972-0042"
-            className="rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-800"
+            className="field-input font-mono"
           />
         </label>
 
-        <div className="grid grid-cols-3 gap-2 sm:col-span-2">
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            Book
+        <div className="grid grid-cols-3 gap-4 sm:col-span-2">
+          <label className="block">
+            <span className="field-label">Book</span>
             <input
               type="text"
               value={filters.book}
               onChange={(e) => update("book", e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-800"
+              placeholder="—"
+              className="field-input font-mono"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            Volume
+          <label className="block">
+            <span className="field-label">Volume</span>
             <input
               type="text"
               value={filters.volume}
               onChange={(e) => update("volume", e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-800"
+              placeholder="—"
+              className="field-input font-mono"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-            Page
+          <label className="block">
+            <span className="field-label">Page</span>
             <input
               type="text"
               value={filters.page}
               onChange={(e) => update("page", e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-800"
+              placeholder="—"
+              className="field-input font-mono"
             />
           </label>
         </div>

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import logging
+
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
 from app.schemas import CountySummary, DocumentDetail, StatsResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["documents"])
 
@@ -17,7 +21,7 @@ async def get_document(record_uuid: str, request: Request) -> DocumentDetail:
             if detail is not None:
                 return detail
         except Exception:
-            pass
+            logger.exception("Postgres detail unavailable, returning search index fields")
 
     # Fallback to Manticore index if Postgres is disabled or document is from OCR/CHD.
     try:

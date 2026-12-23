@@ -143,3 +143,23 @@ export interface StatsResponse {
   sources_indexed?: Array<{ source: string; cnt: number }>;
   postgres_connected: boolean;
 }
+
+export interface CountyRecordsResolveRequest {
+  database: string;
+  number?: string | null;
+  book?: string | null;
+  volume?: string | null;
+  page?: string | null;
+  filed_date?: string | null;
+  grantors?: string[];
+  grantees?: string[];
+}
+
+export interface CountyRecordsResolveResponse {
+  url: string;
+  database: string;
+  match_type: "document" | "database";
+  docno?: string | null;
+  inst_no?: string | null;
+  message?: string | null;
+}

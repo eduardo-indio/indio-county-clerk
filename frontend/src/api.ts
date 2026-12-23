@@ -1,6 +1,8 @@
 import type {
   BatchSearchRequest,
   BatchSearchResponse,
+  CountyRecordsResolveRequest,
+  CountyRecordsResolveResponse,
   CountySummary,
   DocumentDetail,
   SearchRequest,
@@ -74,4 +76,16 @@ export async function fetchStats(apiKey?: string): Promise<StatsResponse> {
     headers: buildHeaders(apiKey),
   });
   return handleResponse<StatsResponse>(resp);
+}
+
+export async function resolveCountyRecordsUrl(
+  payload: CountyRecordsResolveRequest,
+  apiKey?: string
+): Promise<CountyRecordsResolveResponse> {
+  const resp = await fetch(`${API_BASE}/api/v1/countyrecords/resolve`, {
+    method: "POST",
+    headers: buildHeaders(apiKey),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<CountyRecordsResolveResponse>(resp);
 }

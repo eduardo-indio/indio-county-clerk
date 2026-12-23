@@ -1,5 +1,11 @@
+import { ExternalLink } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { batchSearchDocuments } from "../api";
+import {
+  buildCountyRecordsRecordUrl,
+  getCountyRecordsRecordHint,
+  openCountyRecordsRecord,
+} from "../countyrecords";
 import type { BatchSearchResponse, CountySummary, SearchHit, SearchMode } from "../types";
 
 interface BatchSearchViewProps {
@@ -16,6 +22,11 @@ export function BatchSearchView({ counties, apiKey, onSelectHit }: BatchSearchVi
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BatchSearchResponse | null>(null);
+
+  const parsedCount = rawNames
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean).length;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -48,29 +59,31 @@ export function BatchSearchView({ counties, apiKey, onSelectHit }: BatchSearchVi
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <form
         onSubmit={handleSubmit}
-        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+        className="space-y-4 border border-line border-t-2 border-t-ink bg-parchment p-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-800">
-            Batch Name Search (up to 100 names, one per line)
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
+          <h2 className="label scene-tag text-ink">
+            Batch Name Search · Up to 100 names
           </h2>
           <div className="flex flex-wrap gap-2">
             <select
+              aria-label="Batch search field"
               value={field}
               onChange={(e) => setField(e.target.value as "parties" | "grantors" | "grantees")}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              className="cursor-pointer border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink focus:border-accent focus:outline-none"
             >
               <option value="parties">All Parties</option>
               <option value="grantors">Grantors</option>
               <option value="grantees">Grantees</option>
             </select>
             <select
+              aria-label="Batch search mode"
               value={mode}
               onChange={(e) => setMode(e.target.value as SearchMode)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              className="cursor-pointer border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink focus:border-accent focus:outline-none"
             >
               <option value="contains">Contains</option>
               <option value="match">Match</option>
@@ -78,9 +91,10 @@ export function BatchSearchView({ counties, apiKey, onSelectHit }: BatchSearchVi
               <option value="fuzzy">Fuzzy</option>
             </select>
             <select
+              aria-label="Batch county filter"
               value={county}
               onChange={(e) => setCounty(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              className="cursor-pointer border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink focus:border-accent focus:outline-none"
             >
               <option value="">All counties</option>
               {counties.map((c) => (
@@ -92,63 +106,138 @@ export function BatchSearchView({ counties, apiKey, onSelectHit }: BatchSearchVi
           </div>
         </div>
 
-        <textarea
-          rows={5}
-          value={rawNames}
-          onChange={(e) => setRawNames(e.target.value)}
-          placeholder={"ESTEBAN\nSMITH JOHN\nGARCIA MARIA"}
-          className="w-full rounded-lg border border-slate-300 p-3 font-mono text-sm focus:border-indigo-500 focus:outline-none"
-        />
+        <label className="block">
+          <span className="field-label mb-2">Party names (one per line)</span>
+          <textarea
+            rows={6}
+            value={rawNames}
+            onChange={(e) => setRawNames(e.target.value)}
+            placeholder={"ESTEBAN\nSMITH JOHN\nGARCIA MARIA"}
+            className="w-full border border-line bg-paper p-3.5 font-mono text-sm text-ink placeholder:text-ash transition-colors hover:border-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </label>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          {loading ? "Running batch..." : "Run Batch Search"}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <p className="font-mono text-xs tabular-nums text-mute">
+            {parsedCount === 0
+              ? "Enter one or more names to search"
+              : `${Math.min(parsedCount, 100)} of 100 max names queued`}
+          </p>
+          <button type="submit" disabled={loading || parsedCount === 0} className="btn btn-accent">
+            <span>{loading ? "Running batch..." : "Run Batch Search"}</span>
+            <span className="arrow" aria-hidden="true">
+              →
+            </span>
+          </button>
+        </div>
       </form>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="border border-danger/30 border-l-2 border-l-danger bg-danger/[0.06] px-4 py-3 text-sm text-danger"
+        >
           {error}
         </div>
       )}
 
       {result && (
-        <div className="space-y-3">
-          <div className="text-xs text-slate-500">
-            Completed {result.results.length} lookup(s) in {result.took_ms} ms
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-line pb-2">
+            <span className="label scene-tag text-mute">Batch Results</span>
+            <span className="font-mono text-xs tabular-nums text-mute">
+              {result.results.length} lookup(s) · {result.took_ms} ms
+            </span>
           </div>
+
           {result.results.map((item) => (
-            <div
-              key={item.name}
-              className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-            >
-              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                <span className="font-semibold text-slate-800">{item.name}</span>
-                <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                  {item.total.toLocaleString()} hit(s)
+            <div key={item.name} className="border border-line bg-parchment">
+              <div className="flex items-center justify-between border-b border-line bg-sand px-4 py-3">
+                <span className="font-display text-base font-semibold tracking-[-0.02em] text-ink">
+                  {item.name}
+                </span>
+                <span
+                  className={`border px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums ${
+                    item.total > 0
+                      ? "border-accent/25 bg-accent/[0.08] text-accent"
+                      : "border-line bg-paper text-mute"
+                  }`}
+                >
+                  {item.total.toLocaleString()} hit{item.total === 1 ? "" : "s"}
                 </span>
               </div>
-              {item.hits.length > 0 && (
-                <div className="divide-y divide-slate-100">
-                  {item.hits.map((hit) => (
-                    <button
-                      key={hit.manticore_id}
-                      type="button"
-                      onClick={() => onSelectHit(hit)}
-                      className="flex w-full items-center justify-between px-4 py-2 text-left text-xs hover:bg-indigo-50/40"
-                    >
-                      <span className="font-mono text-slate-600">
-                        {hit.filed_date ?? "—"} · {hit.county_slug} · #{hit.number || "—"}
-                      </span>
-                      <span className="truncate pl-4 text-slate-700">
-                        {hit.doc_type} — {hit.grantors.slice(0, 2).join(", ")}
-                      </span>
-                    </button>
-                  ))}
+
+              {item.hits.length > 0 ? (
+                <div className="divide-y divide-line/70">
+                  {item.hits.map((hit) => {
+                    const crUrl = buildCountyRecordsRecordUrl(hit);
+                    const crHint = getCountyRecordsRecordHint(hit);
+                    return (
+                      <div
+                        key={hit.manticore_id}
+                        className="indio-row flex items-center justify-between gap-3 px-4 py-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSelectHit(hit)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-4 py-0.5 text-left"
+                        >
+                          <span className="shrink-0 font-mono tabular-nums text-mute">
+                            {hit.filed_date ?? "—"} ·{" "}
+                            <span className="capitalize text-ink">{hit.county_slug}</span> · #
+                            {hit.number || "—"}
+                          </span>
+                          <span className="truncate text-graphite">
+                            <span className="font-medium text-ink">{hit.doc_type || "—"}</span>
+                            {hit.grantors.length > 0 && (
+                              <span className="text-mute">
+                                {" "}
+                                — {hit.grantors.slice(0, 2).join(", ")}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          {crUrl && (
+                            <a
+                              href={crUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => {
+                                if (
+                                  e.metaKey ||
+                                  e.ctrlKey ||
+                                  e.shiftKey ||
+                                  e.altKey ||
+                                  e.button !== 0
+                                ) {
+                                  return;
+                                }
+                                e.preventDefault();
+                                void openCountyRecordsRecord(hit, apiKey);
+                              }}
+                              title={`Open in countyrecords.com${crHint ? ` (${crHint})` : ""}`}
+                              className="inline-flex items-center gap-1 border border-line bg-paper px-2 py-1 text-[11px] font-medium text-ink transition-colors hover:border-accent hover:bg-accent hover:text-white"
+                            >
+                              <span>CountyRecords</span>
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onSelectHit(hit)}
+                            aria-label="Open record detail"
+                            className="row-arrow font-sans text-sm"
+                          >
+                            →
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
+              ) : (
+                <div className="px-4 py-3 text-xs text-ash">No matching instruments.</div>
               )}
             </div>
           ))}

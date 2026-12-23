@@ -5,6 +5,7 @@ from typing import Any
 
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
+from pydantic import JsonValue
 
 from app.schemas import CountySummary, DocumentDetail, DocumentReferenceItem
 
@@ -123,7 +124,7 @@ class PostgresService:
             )
             for r in ref_rows
         ]
-        legals = list(row["legals"] or [])
+        legals: list[JsonValue] = list(row["legals"] or [])
         if not legals and row.get("legal_summary"):
             legals = [str(row["legal_summary"])]
         return DocumentDetail(
