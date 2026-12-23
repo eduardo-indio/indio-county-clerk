@@ -328,6 +328,7 @@ export default function App() {
                   filters={filters}
                   counties={counties}
                   docTypes={docTypes}
+                  sources={stats?.sources_indexed ?? []}
                   onChange={setFilters}
                   onReset={() => setFilters(EMPTY_FILTERS)}
                 />

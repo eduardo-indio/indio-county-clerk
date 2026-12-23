@@ -16,15 +16,31 @@ export interface FilterState {
 interface FilterPanelProps {
   filters: FilterState;
   counties: CountySummary[];
+  sources: Array<{ source: string; cnt: number }>;
   docTypes: DocTypeOption[];
   onChange: (next: FilterState) => void;
   onReset: () => void;
 }
 
+const SOURCE_LABELS: Record<string, string> = {
+  texasfile: "TexasFile",
+  courthousedirect: "CourthouseDirect (OCR)",
+  neumo: "Neumo / PublicSearch",
+  tyler: "Tyler Self-Service",
+  edoc: "eDoc Technologies",
+  aumentum: "Aumentum / iHarris",
+  eagleweb: "Tyler EagleWeb",
+  countyfusion: "CountyFusion",
+  harris: "Harris County Clerk",
+  valence: "Valence (Orange Hist.)",
+  uslandrecords: "USLandRecords",
+};
+
 export function FilterPanel({
   filters,
   counties,
   docTypes,
+  sources,
   onChange,
   onReset,
 }: FilterPanelProps) {
@@ -102,8 +118,18 @@ export function FilterPanel({
             className="field-input cursor-pointer"
           >
             <option value="">All sources</option>
-            <option value="texasfile">TexasFile</option>
-            <option value="courthousedirect">CourthouseDirect (OCR)</option>
+            {(sources.length > 0
+              ? sources
+              : [
+                  { source: "texasfile", cnt: 0 },
+                  { source: "courthousedirect", cnt: 0 },
+                ]
+            ).map((item) => (
+              <option key={item.source} value={item.source}>
+                {SOURCE_LABELS[item.source] ?? item.source}
+                {item.cnt > 0 ? ` (${item.cnt.toLocaleString()})` : ""}
+              </option>
+            ))}
           </select>
         </label>
 

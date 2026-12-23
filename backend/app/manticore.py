@@ -21,13 +21,14 @@ from app.schemas import (
 _SPECIAL_CHARS = re.compile(r'([!"$()\-/<@\\^|~*])')
 
 _FIELD_MAP: dict[SearchField, str] = {
-    "all": "(parties_text,legals_text,remarks_text,number_text)",
+    "all": "(parties_text,legals_text,remarks_text,number_text,ocr_text)",
     "parties": "parties_text",
     "grantors": "grantors_text",
     "grantees": "grantees_text",
     "legals": "legals_text",
     "remarks": "remarks_text",
     "number": "number_text",
+    "ocr": "ocr_text",
 }
 
 _SORT_MAP: dict[str, list[dict[str, str]]] = {
@@ -256,7 +257,9 @@ class ManticoreService:
                 return data
         return []
 
-    async def stats(self) -> tuple[int, list[dict[str, Any]], list[dict[str, Any]]]:
+    async def stats(
+        self,
+    ) -> tuple[int, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
         total_rows = await self.raw_sql(f"SELECT COUNT(*) AS cnt FROM {self.table}")
         total = int(total_rows[0].get("cnt", 0)) if total_rows else 0
         counties = await self.raw_sql(
@@ -267,7 +270,11 @@ class ManticoreService:
             f"SELECT doc_type, COUNT(*) AS cnt FROM {self.table} "
             "GROUP BY doc_type ORDER BY cnt DESC LIMIT 50"
         )
-        return total, counties, doc_types
+        sources = await self.raw_sql(
+            f"SELECT source, COUNT(*) AS cnt FROM {self.table} "
+            "GROUP BY source ORDER BY cnt DESC LIMIT 50"
+        )
+        return total, counties, doc_types, sources
 
     async def get_by_uuid(self, record_uuid: str) -> SearchHit | None:
         resp = await self._client.post(

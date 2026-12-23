@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, JsonValue
 
-SearchField = Literal["all", "parties", "grantors", "grantees", "legals", "remarks", "number"]
+SearchField = Literal[
+    "all", "parties", "grantors", "grantees", "legals", "remarks", "number", "ocr"
+]
 SearchMode = Literal["match", "exact", "prefix", "contains", "fuzzy"]
 SortOption = Literal[
     "filed_date_desc",
@@ -15,7 +17,7 @@ SortOption = Literal[
     "number_desc",
     "updated_desc",
 ]
-DocumentSource = Literal["texasfile", "courthousedirect"]
+DocumentSource = Annotated[str, Field(pattern=r"^[a-z0-9_]+$")]
 
 
 class SearchRequest(BaseModel):
@@ -105,6 +107,7 @@ class DocumentDetail(BaseModel):
     source: str = "texasfile"
     county_slug: str
     number: str
+    instrument_date: date | None = None
     filed_date: date | None = None
     book: str = ""
     volume: str = ""
@@ -118,6 +121,8 @@ class DocumentDetail(BaseModel):
     legals: list[JsonValue] = Field(default_factory=list)
     blob_uri: str | None = None
     downloaded: bool = False
+    ocr_text: str | None = None
+    ocr_source: str | None = None
     first_seen_at: datetime | None = None
     updated_at: datetime | None = None
     references: list[DocumentReferenceItem] = Field(default_factory=list)
@@ -136,6 +141,7 @@ class StatsResponse(BaseModel):
     manticore_documents: int
     counties_indexed: list[dict[str, JsonValue]]
     doc_types: list[dict[str, JsonValue]]
+    sources_indexed: list[dict[str, JsonValue]] = Field(default_factory=list)
     postgres_connected: bool
 
 
